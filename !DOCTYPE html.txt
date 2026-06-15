@@ -135,7 +135,7 @@
 
 <script>
   // 👇 นำ Web App URL ที่ได้จาก Apps Script มาวางในเครื่องหมายคำพูดด้านล่างนี้ 👇
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxz2I6Zywi2zcgGjAs81dN0cYK6Oo4fRI7dks2rPNUcMjzCMucTRKV-0RXB9Emn84zHEw/exec'; 
+  const APPS_SCRIPT_URL = 'AKfycbxz2I6Zywi2zcgGjAs81dN0cYK6Oo4fRI7dks2rPNUcMjzCMucTRKV-0RXB9Emn84zHEw'; 
 
   let activeRowIndex = null; 
 
