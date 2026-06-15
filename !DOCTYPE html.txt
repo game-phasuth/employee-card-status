@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบตรวจสอบสถานะบัตรพนักงาน</title>
+  <style>
+    :root {
+      --primary-color: #4a90e2;
+      --success-color: #2ec4b6;
+      --error-color: #e71d36;
+      --bg-color: #f4f7f6;
+      --text-color: #2b2d42;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, 'Prompt';
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+
+    .card {
+      background: #ffffff;
+      padding: 35px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+      width: 100%;
+      max-width: 460px;
+      box-sizing: border-box;
+    }
+
+    h2 {
+      margin-top: 0;
+      margin-bottom: 24px;
+      font-size: 22px;
+      text-align: center;
+      color: #1d3557;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.2s;
+      box-sizing: border-box;
+    }
+
+    input[type="text"]:focus, select:focus {
+      border-color: var(--primary-color);
+      outline: none;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .btn-primary { background-color: var(--primary-color); color: white; }
+    .btn-primary:hover { background-color: #357abd; }
+    .btn-success { background-color: var(--success-color); color: white; margin-top: 15px; }
+    .btn-success:hover { background-color: #24a195; }
+    
+    button:active { transform: scale(0.99); }
+    button:disabled { background-color: #cccccc; cursor: not-allowed; }
+
+    .alert {
+      padding: 16px;
+      border-radius: 8px;
+      margin-top: 20px;
+      font-size: 15px;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .alert-success { background-color: #e6f7f4; color: #0f7065; border: 1px solid #b2e7e0; }
+    .alert-error { background-color: #ffeef0; color: #b81422; border: 1px solid #fcced3; }
+
+    .loader { text-align: center; margin: 15px 0; font-size: 14px; color: #666; display: none; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>ระบบจุดลงทะเบียนรับบัตรพนักงาน</h2>
+  
+  <div id="section-check">
+    <div class="form-group">
+      <label for="empId">กรุณากรอกรหัสพนักงาน</label>
+      <input type="text" id="empId" placeholder="ตัวอย่าง: 500101-15H" autocomplete="off">
+    </div>
+    <button class="btn-primary" id="btn-check" onclick="checkEmployee()">ตรวจสอบ</button>
+  </div>
+
+  <div id="loader" class="loader">กำลังประมวลผล...</div>
+  <div id="alert-msg" class="alert"></div>
+
+  <div id="section-update" class="hidden">
+    <div class="form-group" style="margin-top: 25px;">
+      <label for="status">เลือกสถานะของบัตรพนักงาน</label>
+      <select id="status">
+        <option value="1. คืนบัตรพนักงานเก่าแล้ว">1. คืนบัตรพนักงานเก่าแล้ว</option>
+        <option value="2.บัตรพนักงานหาย">2.บัตรพนักงานหาย</option>
+      </select>
+    </div>
+    <button class="btn-success" id="btn-submit" onclick="submitStatus()">ดำเนินการเรียบร้อย</button>
+  </div>
+</div>
+
+<script>
+  // 👇 นำ Web App URL ที่ได้จาก Apps Script มาวางในเครื่องหมายคำพูดด้านล่างนี้ 👇
+  const APPS_SCRIPT_URL = 'YOUR_WEB_APP_URL_HERE'; 
+
+  let activeRowIndex = null; 
+
+  async function checkEmployee() {
+    const empIdValue = document.getElementById('empId').value.trim();
+    const alertBox = document.getElementById('alert-msg');
+    const loaderStatus = document.getElementById('loader');
+    const btnCheck = document.getElementById('btn-check');
+    const sectionUpdate = document.getElementById('section-update');
+
+    if (!empIdValue) {
+      alert('โปรดระบุรหัสพนักงานของคุณก่อนกดตรวจสอบครับ');
+      return;
+    }
+
+    loaderStatus.innerText = 'กำลังค้นหารายชื่อในระบบ...';
+    loaderStatus.style.display = 'block';
+    btnCheck.disabled = true;
+    alertBox.style.display = 'none';
+    sectionUpdate.classList.add('hidden');
+
+    try {
+      // ใช้ Fetch API เพื่อคุยกับ Apps Script 
+      const response = await fetch(`${APPS_SCRIPT_URL}?action=check&empId=${encodeURIComponent(empIdValue)}`);
+      const result = await response.json();
+
+      loaderStatus.style.display = 'none';
+      btnCheck.disabled = false;
+
+      if (result.success) {
+        activeRowIndex = result.row;
+        alertBox.className = 'alert alert-success';
+        alertBox.innerHTML = `<strong>ยืนยันการตรวจสอบ</strong><br>คุณ ${result.name} รหัสพนักงาน ${result.empId}`;
+        alertBox.style.display = 'block';
+        sectionUpdate.classList.remove('hidden');
+      } else {
+        activeRowIndex = null;
+        alertBox.className = 'alert alert-error';
+        alertBox.innerHTML = 'ไม่พบรายชื่อของคุณ กรุณาตรวจสอบรหัสพนักงานอีกครั้ง';
+        alertBox.style.display = 'block';
+      }
+    } catch (err) {
+      loaderStatus.style.display = 'none';
+      btnCheck.disabled = false;
+      alert('เกิดข้อผิดพลาดจากระบบ: ' + err.message);
+    }
+  }
+
+  async function submitStatus() {
+    const selectedStatus = document.getElementById('status').value;
+    const btnSubmit = document.getElementById('btn-submit');
+    const loaderStatus = document.getElementById('loader');
+
+    if (!activeRowIndex) return;
+
+    loaderStatus.innerText = 'กำลังบันทึกข้อมูล...';
+    loaderStatus.style.display = 'block';
+    btnSubmit.disabled = true;
+
+    try {
+      // ส่งคำสั่งอัปเดตสถานะไปที่ Apps Script
+      const response = await fetch(`${APPS_SCRIPT_URL}?action=update&row=${activeRowIndex}&status=${encodeURIComponent(selectedStatus)}`);
+      const result = await response.json();
+
+      if (result.success) {
+        document.getElementById('empId').value = '';
+        document.getElementById('status').selectedIndex = 0;
+        document.getElementById('alert-msg').style.display = 'none';
+        document.getElementById('section-update').classList.add('hidden');
+        
+        loaderStatus.style.display = 'none';
+        btnSubmit.disabled = false;
+        activeRowIndex = null;
+      } else {
+        loaderStatus.style.display = 'none';
+        btnSubmit.disabled = false;
+        alert('ไม่สามารถบันทึกข้อมูลได้: ' + result.error);
+      }
+    } catch (err) {
+      loaderStatus.style.display = 'none';
+      btnSubmit.disabled = false;
+      alert('เกิดข้อผิดพลาดในการบันทึก: ' + err.message);
+    }
+  }
+</script>
+
+</body>
+</html>
